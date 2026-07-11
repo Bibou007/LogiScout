@@ -1,0 +1,2364 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message",
+          "callback_query"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -7760,
+        13328
+      ],
+      "id": "f779c338-2327-4d3a-87c0-0ed1aaff74cf",
+      "name": "Telegram Trigger",
+      "webhookId": "eeef2778-ac17-4f4e-baf8-cef7922ba4e5",
+      "credentials": {
+        "telegramApi": {
+          "id": "KSvyIZohkLkSYdm0",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $input.first().json;\nconst isCallback = !!d.callback_query;\nconst from = isCallback ? d.callback_query.from : d.message.from;\nconst chat = isCallback ? d.callback_query.message.chat : d.message.chat;\nconst rawText = isCallback ? '' : (d.message.text || '');\nconst text = rawText.trim();\nconst lower = text.toLowerCase();\nconst isCmd = (c) => lower === c || lower.startsWith(c + '@') || lower.startsWith(c + ' ');\nreturn [{ json: {\n  telegram_id: from.id,\n  chat_id: chat.id,\n  first_name: from.first_name || 'ami',\n  text,\n  is_start: isCmd('/start'),\n  is_annonces: isCmd('/annonces'),\n  is_help: isCmd('/help') || isCmd('/aide'),\n  is_favoris: isCmd('/favoris') || isCmd('/favori') || isCmd('/fav'),\n  is_callback: isCallback,\n  callback_data: isCallback ? d.callback_query.data : null,\n  callback_query_id: isCallback ? d.callback_query.id : null\n}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -7536,
+        13328
+      ],
+      "id": "75ec4fec-51fb-48f8-a4f2-8f75361ef9dd",
+      "name": "Normalize event"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ic1",
+              "leftValue": "={{ $json.is_callback }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "name": "filter.operator.true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -7296,
+        13504
+      ],
+      "id": "1c65c578-9e0c-40eb-8ebc-ccdd900593f2",
+      "name": "Is callback?"
+    },
+    {
+      "parameters": {
+        "resource": "callback",
+        "queryId": "={{ $json.callback_query_id }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -7072,
+        13504
+      ],
+      "id": "7362c065-199c-46be-aa5d-64fb9d7c5759",
+      "name": "Answer callback",
+      "webhookId": "7f259879-8451-41ee-b074-f23dbe05fa7f",
+      "credentials": {
+        "telegramApi": {
+          "id": "KSvyIZohkLkSYdm0",
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "insert into users (telegram_id, first_name)\nvalues ($1, $2)\non conflict (telegram_id) do update set first_name = excluded.first_name\nreturning id, onboarding_step, profile;",
+        "options": {
+          "queryReplacement": "={{ [$json.telegram_id, $json.first_name] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -7296,
+        13184
+      ],
+      "id": "658e0412-34e1-4ac0-9d5e-3c5d7f1369ab",
+      "name": "Upsert user",
+      "credentials": {
+        "postgres": {
+          "id": "gynXNNmMRBw1A8pr",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -7072,
+        13328
+      ],
+      "id": "4aaccf26-a213-44e8-992c-1281af5cae8f",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "r0",
+                    "leftValue": "={{ $json.is_start }}",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "name": "filter.operator.true"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "cmd_start"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "r1",
+                    "leftValue": "={{ $json.is_annonces }}",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "name": "filter.operator.true"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "cmd_annonces"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "r2",
+                    "leftValue": "={{ $json.is_help }}",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "name": "filter.operator.true"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "cmd_help"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "r3",
+                    "leftValue": "={{ $json.callback_data || '' }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "startsWith",
+                      "name": "filter.operator.startsWith"
+                    },
+                    "rightValue": "city:"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "cb_city"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "r4",
+                    "leftValue": "={{ $json.callback_data || '' }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "startsWith",
+                      "name": "filter.operator.startsWith"
+                    },
+                    "rightValue": "budget:"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "cb_budget"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "r5",
+                    "leftValue": "={{ $json.callback_data || '' }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "startsWith",
+                      "name": "filter.operator.startsWith"
+                    },
+                    "rightValue": "type:"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "cb_type"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "r6",
+                    "leftValue": "={{ $json.callback_data || '' }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "startsWith",
+                      "name": "filter.operator.startsWith"
+                    },
+                    "rightValue": "freq:"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "cb_freq"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "r7",
+                    "leftValue": "={{ $json.is_callback }}",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "false",
+                      "name": "filter.operator.false"
+                    }
+                  },
+                  {
+                    "id": "r7b",
+                    "leftValue": "={{ $json.onboarding_step }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    },
+                    "rightValue": "awaiting_city"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "txt_city"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "r8",
+                    "leftValue": "={{ $json.is_callback }}",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "false",
+                      "name": "filter.operator.false"
+                    }
+                  },
+                  {
+                    "id": "r8b",
+                    "leftValue": "={{ $json.onboarding_step }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    },
+                    "rightValue": "awaiting_budget"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "txt_budget"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "r9",
+                    "leftValue": "={{ $json.is_callback }}",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "false",
+                      "name": "filter.operator.false"
+                    }
+                  },
+                  {
+                    "id": "r9b",
+                    "leftValue": "={{ $json.onboarding_step }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    },
+                    "rightValue": "awaiting_type"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "txt_type"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "r10",
+                    "leftValue": "={{ $json.is_callback }}",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "false",
+                      "name": "filter.operator.false"
+                    }
+                  },
+                  {
+                    "id": "r10b",
+                    "leftValue": "={{ $json.onboarding_step }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    },
+                    "rightValue": "awaiting_freq"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "txt_freq"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": 7
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        -6848,
+        13328
+      ],
+      "id": "8cdf3c96-0f50-45f5-9f82-b90684af7a1c",
+      "name": "Router"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "update users\nset onboarding_step = 'awaiting_city', profile = '{}'::jsonb\nwhere telegram_id = $1;",
+        "options": {
+          "queryReplacement": "={{ [$('Merge').item.json.telegram_id] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -6576,
+        12720
+      ],
+      "id": "1529f0b0-5b98-43a0-8bb2-3259e047bf80",
+      "name": "Reset user",
+      "credentials": {
+        "postgres": {
+          "id": "gynXNNmMRBw1A8pr",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Merge').item.json.chat_id }}",
+        "text": "=👋 Salut {{ $('Merge').item.json.first_name }} ! Je vais t'aider à trouver un logement étudiant.\n\n🏙️ Dans quelle ville cherches-tu ?\n\n_(Clique sur un bouton ci-dessous 👇)_",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Tours",
+                    "additionalFields": {
+                      "callback_data": "city:tours"
+                    }
+                  },
+                  {
+                    "text": "Amiens",
+                    "additionalFields": {
+                      "callback_data": "city:amiens"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Rennes",
+                    "additionalFields": {
+                      "callback_data": "city:rennes"
+                    }
+                  },
+                  {
+                    "text": "Paris",
+                    "additionalFields": {
+                      "callback_data": "city:paris"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Lyon",
+                    "additionalFields": {
+                      "callback_data": "city:lyon"
+                    }
+                  },
+                  {
+                    "text": "Le Mans",
+                    "additionalFields": {
+                      "callback_data": "city:le mans"
+                    }
+                  },
+                  {
+                    "text": "Autre",
+                    "additionalFields": {
+                      "callback_data": "city:autre"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -6352,
+        12720
+      ],
+      "id": "844663ee-2611-4a02-bf6f-b08caccd3d3d",
+      "name": "Ask city",
+      "webhookId": "122fccfc-af5e-499c-a53b-214cc9981afd",
+      "credentials": {
+        "telegramApi": {
+          "id": "KSvyIZohkLkSYdm0",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const m = $('Merge').item.json;\nlet city = null;\nif (m.callback_data && m.callback_data.startsWith('city:')) {\n  city = m.callback_data.slice(5);\n} else if (m.text && !m.text.startsWith('/')) {\n  city = m.text.trim().replace(/\\s+/g, ' ').toLowerCase();\n}\nconst valid = !!city && /^[a-zà-öø-ÿ' -]{2,40}$/i.test(city);\nreturn [{ json: { city: valid ? city : null, valid } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -6576,
+        12912
+      ],
+      "id": "32608185-a95f-4145-9394-6f750dee9b0e",
+      "name": "Extract city"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cv1",
+              "leftValue": "={{ $json.valid }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "name": "filter.operator.true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -6352,
+        12912
+      ],
+      "id": "6ac7b05c-db68-4c56-9c5b-463a0e9b62b2",
+      "name": "City valid?"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "update users\nset profile = profile || jsonb_build_object('city', $1)\nwhere telegram_id = $2;",
+        "options": {
+          "queryReplacement": "={{ [$('Extract city').item.json.city, $('Merge').item.json.telegram_id] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -6128,
+        12864
+      ],
+      "id": "066d2c6b-2ab3-4e4c-ac83-3903d043a162",
+      "name": "Save city",
+      "credentials": {
+        "postgres": {
+          "id": "gynXNNmMRBw1A8pr",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Merge').item.json.chat_id }}",
+        "text": "=Ville notée : *{{ $('Extract city').item.json.city }}* ✅\n\n*Étape 2/4* 💰 Ton budget max par mois, charges comprises ?\n\n👉 Clique un bouton *ou écris un montant* ✍️ (ex : 450)",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "< 400€",
+                    "additionalFields": {
+                      "callback_data": "budget:400"
+                    }
+                  },
+                  {
+                    "text": "400–500€",
+                    "additionalFields": {
+                      "callback_data": "budget:500"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "500–650€",
+                    "additionalFields": {
+                      "callback_data": "budget:650"
+                    }
+                  },
+                  {
+                    "text": "650€ +",
+                    "additionalFields": {
+                      "callback_data": "budget:9999"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -5904,
+        12864
+      ],
+      "id": "202539b8-1622-4623-a191-f1ceca058392",
+      "name": "Ask budget",
+      "webhookId": "5d05e004-9b13-4448-9717-f373c1159551",
+      "credentials": {
+        "telegramApi": {
+          "id": "KSvyIZohkLkSYdm0",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "update users set onboarding_step = 'awaiting_budget' where telegram_id = $1;",
+        "options": {
+          "queryReplacement": "={{ [$('Merge').item.json.telegram_id] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -5696,
+        12864
+      ],
+      "id": "ee819d32-f2ba-495a-81c8-821aa3ba54c8",
+      "name": "Step awaiting_budget",
+      "credentials": {
+        "postgres": {
+          "id": "gynXNNmMRBw1A8pr",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Merge').item.json.chat_id }}",
+        "text": "🤔 Hmm, je n'ai pas reconnu de ville là-dedans.\n\nÉcris juste le nom de ta ville (ex : *Angers*, *Le Mans*) ou clique un bouton 👇",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Rennes",
+                    "additionalFields": {
+                      "callback_data": "city:rennes"
+                    }
+                  },
+                  {
+                    "text": "Tours",
+                    "additionalFields": {
+                      "callback_data": "city:tours"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Paris",
+                    "additionalFields": {
+                      "callback_data": "city:paris"
+                    }
+                  },
+                  {
+                    "text": "Lyon",
+                    "additionalFields": {
+                      "callback_data": "city:lyon"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Le Mans",
+                    "additionalFields": {
+                      "callback_data": "city:le mans"
+                    }
+                  },
+                  {
+                    "text": "Nantes",
+                    "additionalFields": {
+                      "callback_data": "city:nantes"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -6128,
+        13008
+      ],
+      "id": "328a3337-b1c1-47fb-b86e-c6bdadfcf2be",
+      "name": "Re-ask city",
+      "webhookId": "605af941-be15-46c8-9cf7-5c4eaf69fd16",
+      "credentials": {
+        "telegramApi": {
+          "id": "KSvyIZohkLkSYdm0",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const m = $('Merge').item.json;\nlet budget = null;\nif (m.callback_data && m.callback_data.startsWith('budget:')) {\n  budget = parseInt(m.callback_data.slice(7), 10);\n} else if (m.text && !m.text.startsWith('/')) {\n  const digits = m.text.replace(/[^0-9]/g, '');\n  if (digits) budget = parseInt(digits, 10);\n}\nconst valid = Number.isInteger(budget) && budget >= 100 && budget <= 9999;\nreturn [{ json: { budget: valid ? budget : null, valid } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -6576,
+        13152
+      ],
+      "id": "423a43a5-f42d-4ca5-95e9-84b1415d49bf",
+      "name": "Extract budget"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "bv1",
+              "leftValue": "={{ $json.valid }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "name": "filter.operator.true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -6352,
+        13152
+      ],
+      "id": "6b62ac18-a822-454c-bfd8-f232a97fc595",
+      "name": "Budget valid?"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "update users\nset profile = profile || jsonb_build_object('budget_max', $1::int)\nwhere telegram_id = $2;",
+        "options": {
+          "queryReplacement": "={{ [$('Extract budget').item.json.budget, $('Merge').item.json.telegram_id] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -6128,
+        13104
+      ],
+      "id": "4163f762-9bea-4754-ac89-a85d37cf73ee",
+      "name": "Save budget",
+      "credentials": {
+        "postgres": {
+          "id": "gynXNNmMRBw1A8pr",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Merge').item.json.chat_id }}",
+        "text": "=Budget max : *{{ $('Extract budget').item.json.budget }}€* ✅\n\n*Étape 3/4* 🏠 Quel type de logement ?",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Studio / T1",
+                    "additionalFields": {
+                      "callback_data": "type:studio"
+                    }
+                  },
+                  {
+                    "text": "Colocation",
+                    "additionalFields": {
+                      "callback_data": "type:coloc"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Résidence CROUS",
+                    "additionalFields": {
+                      "callback_data": "type:crous"
+                    }
+                  },
+                  {
+                    "text": "Tout me va ✅",
+                    "additionalFields": {
+                      "callback_data": "type:tout"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -5904,
+        13104
+      ],
+      "id": "b76a8a39-e1f5-435b-89df-bcc8ba890f68",
+      "name": "Ask type",
+      "webhookId": "2015ab37-8fd2-41b0-b88b-4ed794489431",
+      "credentials": {
+        "telegramApi": {
+          "id": "KSvyIZohkLkSYdm0",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "update users set onboarding_step = 'awaiting_type' where telegram_id = $1;",
+        "options": {
+          "queryReplacement": "={{ [$('Merge').item.json.telegram_id] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -5696,
+        13104
+      ],
+      "id": "1f3a07e3-e3e7-43ce-a603-8af747e321bc",
+      "name": "Step awaiting_type",
+      "credentials": {
+        "postgres": {
+          "id": "gynXNNmMRBw1A8pr",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Merge').item.json.chat_id }}",
+        "text": "🤔 Je n'ai pas compris le montant.\n\nÉcris un nombre en euros (ex : *450*) ou clique un bouton 👇",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "< 400€",
+                    "additionalFields": {
+                      "callback_data": "budget:400"
+                    }
+                  },
+                  {
+                    "text": "400–500€",
+                    "additionalFields": {
+                      "callback_data": "budget:500"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "500–650€",
+                    "additionalFields": {
+                      "callback_data": "budget:650"
+                    }
+                  },
+                  {
+                    "text": "650€ +",
+                    "additionalFields": {
+                      "callback_data": "budget:9999"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -6128,
+        13248
+      ],
+      "id": "336b5707-5388-4d17-a16a-3c7d7bbe2ff9",
+      "name": "Re-ask budget",
+      "webhookId": "fd42b6ad-4fad-48bd-9b4b-604de33e40e6",
+      "credentials": {
+        "telegramApi": {
+          "id": "KSvyIZohkLkSYdm0",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const m = $('Merge').item.json;\nlet t = null;\nif (m.callback_data && m.callback_data.startsWith('type:')) {\n  t = m.callback_data.slice(5);\n} else if (m.text && !m.text.startsWith('/')) {\n  const s = m.text.toLowerCase();\n  if (/stud|t1|t2|appart/.test(s)) t = 'studio';\n  else if (/coloc/.test(s)) t = 'coloc';\n  else if (/crous|r[eé]sidence u/.test(s)) t = 'crous';\n  else if (/tout|peu importe|indiff/.test(s)) t = 'tout';\n}\nconst valid = ['studio','coloc','crous','tout'].includes(t);\nreturn [{ json: { type: valid ? t : null, valid } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -6576,
+        13392
+      ],
+      "id": "79b8e586-f757-4a3b-8fc2-4f6943ea7823",
+      "name": "Extract type"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "tv1",
+              "leftValue": "={{ $json.valid }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "name": "filter.operator.true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -6352,
+        13392
+      ],
+      "id": "165e76d0-2fe4-402b-83c7-a1dad6568b60",
+      "name": "Type valid?"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "update users\nset profile = profile || jsonb_build_object('type', $1)\nwhere telegram_id = $2;",
+        "options": {
+          "queryReplacement": "={{ [$('Extract type').item.json.type, $('Merge').item.json.telegram_id] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -6128,
+        13344
+      ],
+      "id": "6cfe90aa-9e26-4fc2-a691-bcb14ddbd7e0",
+      "name": "Save type",
+      "credentials": {
+        "postgres": {
+          "id": "gynXNNmMRBw1A8pr",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Merge').item.json.chat_id }}",
+        "text": "=C'est noté ✅\n\n*Étape 4/4* 📬 À quelle fréquence veux-tu ton rapport d'annonces ?",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "1× par jour 🌅",
+                    "additionalFields": {
+                      "callback_data": "freq:daily"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Temps réel ⚡ (Premium bientôt)",
+                    "additionalFields": {
+                      "callback_data": "freq:realtime"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -5904,
+        13344
+      ],
+      "id": "ef29684f-731d-4703-a5e3-a9b7076e1172",
+      "name": "Ask freq",
+      "webhookId": "bd722069-235c-4a29-8473-d11b6d83b963",
+      "credentials": {
+        "telegramApi": {
+          "id": "KSvyIZohkLkSYdm0",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "update users set onboarding_step = 'awaiting_freq' where telegram_id = $1;",
+        "options": {
+          "queryReplacement": "={{ [$('Merge').item.json.telegram_id] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -5696,
+        13344
+      ],
+      "id": "b9cc788a-2602-4fb2-929a-8e6968f496f2",
+      "name": "Step awaiting_freq",
+      "credentials": {
+        "postgres": {
+          "id": "gynXNNmMRBw1A8pr",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Merge').item.json.chat_id }}",
+        "text": "👇 Pour cette question, choisis avec les boutons ci-dessous :",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Studio / T1",
+                    "additionalFields": {
+                      "callback_data": "type:studio"
+                    }
+                  },
+                  {
+                    "text": "Colocation",
+                    "additionalFields": {
+                      "callback_data": "type:coloc"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Résidence CROUS",
+                    "additionalFields": {
+                      "callback_data": "type:crous"
+                    }
+                  },
+                  {
+                    "text": "Tout me va ✅",
+                    "additionalFields": {
+                      "callback_data": "type:tout"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -6128,
+        13488
+      ],
+      "id": "5dadb4f3-72dc-4089-88ed-d5889ab8b0c4",
+      "name": "Nudge type",
+      "webhookId": "164b979e-749f-4f7f-955f-6bb85f32919f",
+      "credentials": {
+        "telegramApi": {
+          "id": "KSvyIZohkLkSYdm0",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const m = $('Merge').item.json;\nlet f = null;\nif (m.callback_data && m.callback_data.startsWith('freq:')) {\n  f = m.callback_data.slice(5);\n} else if (m.text && !m.text.startsWith('/')) {\n  const s = m.text.toLowerCase();\n  if (/jour|daily|quotidien|matin/.test(s)) f = 'daily';\n  else if (/r[eé]el|temps|heure|direct/.test(s)) f = 'realtime';\n}\nconst valid = ['daily','realtime'].includes(f);\nreturn [{ json: { freq: valid ? f : null, valid } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -6576,
+        13632
+      ],
+      "id": "195e0379-0ca3-4977-ac1e-a0c52c0bb35f",
+      "name": "Extract freq"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "fv1",
+              "leftValue": "={{ $json.valid }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "name": "filter.operator.true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -6352,
+        13632
+      ],
+      "id": "0f773190-06b8-4488-912a-faa1a3dce606",
+      "name": "Freq valid?"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "update users\nset profile = profile || jsonb_build_object('freq', $1)\nwhere telegram_id = $2\nreturning profile;",
+        "options": {
+          "queryReplacement": "={{ [$('Extract freq').item.json.freq, $('Merge').item.json.telegram_id] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -6128,
+        13584
+      ],
+      "id": "418dcad6-45dc-4ebf-bbd9-49b9178ba269",
+      "name": "Save freq",
+      "credentials": {
+        "postgres": {
+          "id": "gynXNNmMRBw1A8pr",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "with u as (\n  select id, profile from users where telegram_id = $1\n), deactivate as (\n  update searches set active = false\n  where user_id = (select id from u)\n  returning 1\n)\ninsert into searches (user_id, city, budget_max, types, active)\nselect id, profile->>'city', (profile->>'budget_max')::int, array[profile->>'type'], true\nfrom u;",
+        "options": {
+          "queryReplacement": "={{ [$('Merge').item.json.telegram_id] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -5904,
+        13584
+      ],
+      "id": "1eac7d5e-d0eb-4d4a-a054-24f143125064",
+      "name": "Create search",
+      "credentials": {
+        "postgres": {
+          "id": "gynXNNmMRBw1A8pr",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Merge').item.json.chat_id }}",
+        "text": "=🎯 C'est noté {{ $('Merge').item.json.first_name }} !\n\nJe surveille pour toi :\n🏙️ Ville : {{ $('Save freq').item.json.profile.city }}\n💰 Budget max : {{ $('Save freq').item.json.profile.budget_max }}€\n🏠 Type : {{ $('Save freq').item.json.profile.type }}\n📬 Rapport : {{ $('Save freq').item.json.profile.freq === 'daily' ? '1× par jour (08h00)' : 'temps réel' }}\n\n📡 Source : CROUS\n📅 Rentrée 2026-2027\n🔄 Scraping toutes les 2h\n\nCommandes :\n/annonces — voir les offres\n/aide — aide\n/start — modifier tes critères",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -5696,
+        13584
+      ],
+      "id": "26c3e8c0-acf8-4ebe-a0d0-ed1ec2e352c3",
+      "name": "Recap",
+      "webhookId": "9695f3fb-af06-49de-8130-59ca18725945",
+      "credentials": {
+        "telegramApi": {
+          "id": "KSvyIZohkLkSYdm0",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "update users set onboarding_step = 'finished' where telegram_id = $1;",
+        "options": {
+          "queryReplacement": "={{ [$('Merge').item.json.telegram_id] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -5472,
+        13584
+      ],
+      "id": "bfc0e10c-3467-47ca-9851-54d7d50c8b9d",
+      "name": "Step to finished",
+      "credentials": {
+        "postgres": {
+          "id": "gynXNNmMRBw1A8pr",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Merge').item.json.chat_id }}",
+        "text": "👇 Choisis avec les boutons ci-dessous :",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "1× par jour 🌅",
+                    "additionalFields": {
+                      "callback_data": "freq:daily"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "Temps réel ⚡ (Premium bientôt)",
+                    "additionalFields": {
+                      "callback_data": "freq:realtime"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -6128,
+        13728
+      ],
+      "id": "87bf9c2e-2513-435a-b76d-81de67627b10",
+      "name": "Nudge freq",
+      "webhookId": "7a64c7f4-7bed-4a50-a00a-83d9c07f364f",
+      "credentials": {
+        "telegramApi": {
+          "id": "KSvyIZohkLkSYdm0",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select l.id, l.title, l.price, l.url, l.city, l.source, l.type, l.surface, l.description, l.source_id\nfrom listings l\njoin users u on u.telegram_id = $1::bigint\nleft join searches s on s.user_id = u.id and s.active is true\nwhere l.active\n  and (\n    s.city is null\n    or lower(l.city) = lower(s.city)\n    or lower(l.city) like '%' || lower(s.city) || '%'\n    or lower(s.city) like '%' || lower(l.city) || '%'\n  )\n  and (s.budget_max is null or l.price = 0 or l.price <= s.budget_max)\norder by l.price asc\nlimit 5;",
+        "options": {
+          "queryReplacement": "={{ [$('Merge').item.json.telegram_id] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -6576,
+        13872
+      ],
+      "id": "8cae5088-656d-4f0e-9495-d8b40ef377f3",
+      "name": "Get listings",
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "gynXNNmMRBw1A8pr",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const allItems = $input.all().map(i => i.json).filter(l => l && l.title);\n\nif (!allItems.length) {\n  const user = $('Merge').item.json;\n  const profile = user.profile || {};\n  \n  const text = \"😕 Aucune annonce CROUS pour tes critères\\n\\n\";\n  text += `🏙️ ${profile.city || '?'} • 💰 ≤${profile.budget_max || '?'}€\\n\\n`;\n  text += \"💡 Le scraping tourne toutes les 2h. Réessaie plus tard.\\n\\n\";\n  text += \"/start — modifier tes critères\\n/aide — aide\";\n  return [{ json: { text } }];\n}\n\n// 1 item par offre = 1 message Telegram par offre\nreturn allItems.map((l, i) => {\n  const prix = l.price ? `${l.price}€/mois` : 'prix sur la fiche';\n  const surface = l.surface ? ` • ${l.surface}m²` : '';\n  const coloc = l.type === 'coloc' ? ' • Colocation' : '';\n  \n  let text = `🏠 Offre ${i + 1}/${allItems.length}\\n\\n`;\n  text += `${l.title}\\n\\n`;\n  text += `💶 ${prix}${surface}${coloc}\\n`;\n  text += `📍 ${l.city}\\n`;\n  text += `🔗 ${l.url || 'lien bientôt'}`;\n  \n  return { json: { text } };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -6352,
+        13872
+      ],
+      "id": "d7cb3d77-615d-4945-a764-8f309a6ac195",
+      "name": "Format annonces"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Merge').item.json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -6128,
+        13872
+      ],
+      "id": "ee9f9567-6998-443a-a5f1-cd374dda8cc4",
+      "name": "Send annonces",
+      "webhookId": "1c1e7bdc-df4a-4cd3-a7ad-f3464dc0e4d8",
+      "credentials": {
+        "telegramApi": {
+          "id": "KSvyIZohkLkSYdm0",
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Merge').item.json.chat_id }}",
+        "text": "=🤖 LogiScout — Aide\n\n📍 Ce bot t'aide à trouver un logement CROUS pour la rentrée 2026-2027.\n\n📋 Commandes :\n/start — (re)configurer tes critères (ville, budget, type, fréquence)\n/annonces — voir les offres CROUS qui matchent tes critères\n/aide — afficher ce message\n\n📡 Source : CROUS (résidences universitaires officielles)\n📅 Période : rentrée 2026-2027\n🔄 Scraping : automatique toutes les 2h\n\n💡 Comment ça marche :\n1. Tape /start et choisis ta ville + budget + type\n2. Le bot scrape le CROUS toutes les 2h\n3. Tape /annonces pour voir les offres disponibles\n4. Clique sur le lien 🔗 pour voir la fiche sur le site CROUS\n\n⚠️ Le CROUS ouvre les inscriptions progressivement selon les villes. Si tu ne vois pas d'offre pour ta ville, réessaie plus tard.\n\n🔄 Digest quotidien : tu reçois un message chaque matin à 08h00 avec les nouvelles offres qui matchent tes critères.\n\nBon courage pour ta recherche ! 🎓",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -6576,
+        14032
+      ],
+      "id": "b3330242-05cc-400c-af06-1f0aa8bd79ad",
+      "name": "Send help",
+      "webhookId": "7f3f47de-fbaf-417a-ac0e-76946f1bd74b",
+      "credentials": {
+        "telegramApi": {
+          "id": "KSvyIZohkLkSYdm0",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 2,
+              "timezone": "Europe/Paris"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -7760,
+        14320
+      ],
+      "id": "c39d9efd-8159-40e9-a10d-784c9d50b326",
+      "name": "Schedule Trigger Adapter"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *",
+              "timezone": "Europe/Paris"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -7760,
+        14720
+      ],
+      "id": "d31cf800-f1a5-439e-b067-54fc888e6a30",
+      "name": "Schedule Trigger Digest"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select u.id, u.telegram_id, u.first_name, u.profile,\n       s.city, s.budget_max, s.types\nfrom users u\nleft join searches s on s.user_id = u.id and s.active\nwhere u.onboarding_step = 'finished'\n  and coalesce(u.profile->>'freq', 'daily') = 'daily'\norder by u.id;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -7536,
+        14720
+      ],
+      "id": "fb028c50-f86d-414d-b4b2-8facd65d30f4",
+      "name": "Get daily users",
+      "credentials": {
+        "postgres": {
+          "id": "gynXNNmMRBw1A8pr",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -7296,
+        14720
+      ],
+      "id": "0cacd542-dc95-451e-982b-03cedcf18365",
+      "name": "Split users"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select l.id, l.title, l.price, l.url, l.city, l.source, l.type, l.surface, l.first_seen\nfrom listings l\nleft join matches m on m.listing_id = l.id and m.user_id = $3\nwhere l.active\n  and l.first_seen >= now() - interval '24 hours'\n  and m.id is null\n  and (\n    $1::text is null\n    or lower(l.city) = lower($1)\n    or lower(l.city) like '%' || lower($1) || '%'\n    or lower($1) like '%' || lower(l.city) || '%'\n  )\n  and ($2::int is null or l.price = 0 or l.price <= $2)\norder by l.first_seen desc\nlimit 5;",
+        "options": {
+          "queryReplacement": "={{ [$json.city || null, $json.budget_max || null, $json.id] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -7072,
+        14800
+      ],
+      "id": "9aa16a29-4311-481f-b13b-4833245d1c86",
+      "name": "Get fresh listings",
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "gynXNNmMRBw1A8pr",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const user = $('Split users').item.json;\nconst allItems = $input.all().map(i => i.json).filter(l => l && l.title && l.id);\n\nlet text;\nif (!allItems.length) {\n  text = `🌅 Bonjour ${user.first_name || 'ami'} !\\n\\n`;\n  text += \"Aucune nouvelle annonce CROUS ces dernières 24h.\\n\\n\";\n  text += \"🔄 Le bot scrape toutes les 2h — dès qu'un bien matche, tu le reçois ici.\\n\\n\";\n  text += \"/annonces — voir les offres\\n/aide — aide\\n/start — modifier tes critères\";\n} else {\n  text = `🌅 Bonjour ${user.first_name || 'ami'} !\\n\\n`;\n  text += `${allItems.length} nouvelle(s) annonce(s) CROUS (2026-2027) :\\n\\n`;\n  \n  text += allItems.map((l, i) => {\n    const prix = l.price ? `${l.price}€` : '?';\n    const surface = l.surface ? ` • ${l.surface}m²` : '';\n    return `${i + 1}. ${l.title}\\n   💶 ${prix}${surface} — ${l.city}\\n   🔗 ${l.url || ''}`;\n  }).join(\"\\n\\n\");\n  \n  text += \"\\n\\n/annonces • /aide • /start\";\n}\n\nconst userId = parseInt(user.id, 10);\nconst ids = allItems.map(l => parseInt(l.id, 10)).filter(x => !isNaN(x));\nconst insertSql = ids.length\n  ? \"insert into matches (listing_id, user_id, status, sent_at) values \"\n    + ids.map(id => `(${id}, ${userId}, 'sent', now())`).join(', ')\n    + \" on conflict do nothing;\"\n  : 'select 1;';\n\nreturn [{ json: { text, chat_id: user.telegram_id, insert_sql: insertSql } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -6848,
+        14800
+      ],
+      "id": "97d9cfb1-1b2e-42fa-962e-e299b1393d3f",
+      "name": "Format digest"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -6624,
+        14800
+      ],
+      "id": "bd33c607-9e03-42de-98e1-5de6321bad1a",
+      "name": "Send digest",
+      "webhookId": "96a6d75c-54d7-4e85-b26d-86fda2e77ba7",
+      "credentials": {
+        "telegramApi": {
+          "id": "KSvyIZohkLkSYdm0",
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ $('Format digest').item.json.insert_sql }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -6416,
+        14800
+      ],
+      "id": "5492fa0d-d0e9-4890-8260-cd64a927194a",
+      "name": "Mark as sent",
+      "credentials": {
+        "postgres": {
+          "id": "gynXNNmMRBw1A8pr",
+          "name": "Postgres account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        -7072,
+        14640
+      ],
+      "id": "7e677488-14f8-40f6-adb4-50afb948dc12",
+      "name": "Digest done"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "update listings\nset active = false\nwhere last_seen < now() - interval '3 days';",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -7296,
+        14192
+      ],
+      "id": "9ea6abe6-abd7-48ff-8eec-ef4e6cddf993",
+      "name": "Deactivate stale listings",
+      "credentials": {
+        "postgres": {
+          "id": "gynXNNmMRBw1A8pr",
+          "name": "Postgres account"
+        }
+      },
+      "notes": "Marque inactives les annonces CROUS non revues depuis 2 jours (offres retirées du site)."
+    },
+    {
+      "parameters": {
+        "jsCode": "const allItems = $input.all().filter(i => i.json && i.json.source_id);\nconsole.log(`[FORMAT] ${allItems.length} listings à insérer`);\nif (allItems.length === 0) return [{ json: { _empty: true } }];\nreturn allItems.map(l => ({ json: l.json }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -7056,
+        14320
+      ],
+      "id": "efa411dd-98ef-4c8f-89b9-fae7264ca5b3",
+      "name": "Format for upsert"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "insert into listings (source, source_id, url, city, title, price, surface, type, description, active, first_seen, last_seen)\nvalues ($1, $2, $3, $4, $5, $6, $7, $8, $9, true,\n  coalesce((select first_seen from listings where source = $1 and source_id = $2), now()),\n  now())\non conflict (source, source_id) do update\nset active = true,\n    last_seen = now(),\n    price = excluded.price,\n    title = excluded.title,\n    surface = coalesce(excluded.surface, listings.surface),\n    description = coalesce(excluded.description, listings.description),\n    url = coalesce(excluded.url, listings.url);",
+        "options": {
+          "queryReplacement": "={{ [$json.source, $json.source_id, $json.url, $json.city, $json.title, $json.price, $json.surface, $json.type, $json.description] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -6848,
+        14320
+      ],
+      "id": "baa34014-2418-4e0e-86e6-a38f9b53aa15",
+      "name": "Upsert listing",
+      "credentials": {
+        "postgres": {
+          "id": "gynXNNmMRBw1A8pr",
+          "name": "Postgres account"
+        }
+      },
+      "notes": "Upsert batch via jsonb_to_record. Le JSON array est construit dans 'Format for upsert'."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Fetch CROUS tool 47 (rentrée 2026-2027) UNIQUEMENT\nconst listings = [];\n\nconsole.log('[FETCH] CROUS tool 47 (2026-2027)...');\ntry {\n  const resp47 = await this.helpers.httpRequest({\n    method: 'POST',\n    url: 'https://trouverunlogement.lescrous.fr/api/fr/search/47',\n    headers: {\n      'Content-Type': 'application/json',\n      'Accept': 'application/json',\n      'Origin': 'https://trouverunlogement.lescrous.fr',\n      'Referer': 'https://trouverunlogement.lescrous.fr/',\n      'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36'\n    },\n    body: JSON.stringify({\n      idTool: 47, toolMechanism: 'residual', need_aggregation: false,\n      page: 1, pageSize: 100, sector: null, occupationModes: [],\n      price: { max: 10000000 }, area: { min: 0 }, adaptedPmr: false\n    }),\n    json: true, timeout: 30000\n  });\n  \n  const items47 = (resp47.results && resp47.results.items) || [];\n  console.log(`[FETCH] CROUS 47: ${items47.length} items`);\n  \n  for (const o of items47) {\n    const addr = (o.residence && o.residence.address) || '';\n    const m = addr.match(/(\\d{5})\\s+([A-ZÉÈÊÀ\\s\\-]+?)(?:\\s+CEDEX)?$/i);\n    if (!m) continue;\n    \n    const cityRaw = m[2].trim();\n    const occModes = o.occupationModes || [];\n    const rentMin = occModes.length > 0 ? (occModes[0].rent && occModes[0].rent.min) : 0;\n    const priceEur = rentMin ? Math.round(rentMin / 100) : 0;\n    if (priceEur <= 0) continue;\n    \n    const lbl = (o.label || '').toLowerCase();\n    let listingType = 'crous';\n    if (lbl.includes('coloc') || lbl.includes('chambre')) listingType = 'coloc';\n    else if (lbl.includes('studio') || lbl.includes('t1') || lbl.includes('t2')) listingType = 'studio';\n    \n    const cityDisplay = cityRaw.toLowerCase().split(/\\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');\n    \n    listings.push({\n      json: {\n        source: 'crous',\n        source_id: String(o.id) + '_next',\n        title: `${o.label || 'Logement'} — ${o.residence && o.residence.label || ''}`.trim().slice(0, 200),\n        price: priceEur,\n        url: `https://trouverunlogement.lescrous.fr/tools/47/accommodations/${o.id}`,\n        city: cityDisplay,\n        type: listingType,\n        surface: (o.area && o.area.min) ? parseFloat(o.area.min) : null,\n        description: null,\n      }\n    });\n  }\n} catch (e) {\n  console.log(`[FETCH] ERREUR CROUS 47: ${e.message}`);\n}\n\nconsole.log(`[FETCH] TOTAL: ${listings.length} listings (2026-2027 uniquement)`);\nreturn listings.length ? listings : [{ json: { _empty: true } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -6880,
+        13632
+      ],
+      "id": "e1620800-9328-40f9-b541-d9b3e6921cc9",
+      "name": "Fetch CROUS",
+      "notes": "Code node qui appelle CROUS 42, CROUS 47, ARPEJ avec this.helpers.httpRequest(). 100% fiable, pas de config n8n HTTP Request."
+    }
+  ],
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Normalize event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize event": {
+      "main": [
+        [
+          {
+            "node": "Is callback?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Upsert user",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is callback?": {
+      "main": [
+        [
+          {
+            "node": "Answer callback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert user": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Router": {
+      "main": [
+        [
+          {
+            "node": "Reset user",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get listings",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send help",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extract city",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extract budget",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extract type",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extract freq",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extract city",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extract budget",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extract type",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extract freq",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Reset user": {
+      "main": [
+        [
+          {
+            "node": "Ask city",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract city": {
+      "main": [
+        [
+          {
+            "node": "City valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "City valid?": {
+      "main": [
+        [
+          {
+            "node": "Save city",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Re-ask city",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save city": {
+      "main": [
+        [
+          {
+            "node": "Ask budget",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask budget": {
+      "main": [
+        [
+          {
+            "node": "Step awaiting_budget",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract budget": {
+      "main": [
+        [
+          {
+            "node": "Budget valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Budget valid?": {
+      "main": [
+        [
+          {
+            "node": "Save budget",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Re-ask budget",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save budget": {
+      "main": [
+        [
+          {
+            "node": "Ask type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask type": {
+      "main": [
+        [
+          {
+            "node": "Step awaiting_type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract type": {
+      "main": [
+        [
+          {
+            "node": "Type valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Type valid?": {
+      "main": [
+        [
+          {
+            "node": "Save type",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Nudge type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save type": {
+      "main": [
+        [
+          {
+            "node": "Ask freq",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask freq": {
+      "main": [
+        [
+          {
+            "node": "Step awaiting_freq",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract freq": {
+      "main": [
+        [
+          {
+            "node": "Freq valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Freq valid?": {
+      "main": [
+        [
+          {
+            "node": "Save freq",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Nudge freq",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save freq": {
+      "main": [
+        [
+          {
+            "node": "Create search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create search": {
+      "main": [
+        [
+          {
+            "node": "Recap",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recap": {
+      "main": [
+        [
+          {
+            "node": "Step to finished",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Step to finished": {
+      "main": [
+        [
+          {
+            "node": "Get listings",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Fetch CROUS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get listings": {
+      "main": [
+        [
+          {
+            "node": "Format annonces",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format annonces": {
+      "main": [
+        [
+          {
+            "node": "Send annonces",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger Digest": {
+      "main": [
+        [
+          {
+            "node": "Get daily users",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get daily users": {
+      "main": [
+        [
+          {
+            "node": "Split users",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split users": {
+      "main": [
+        [
+          {
+            "node": "Get fresh listings",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Digest done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get fresh listings": {
+      "main": [
+        [
+          {
+            "node": "Format digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format digest": {
+      "main": [
+        [
+          {
+            "node": "Send digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send digest": {
+      "main": [
+        [
+          {
+            "node": "Mark as sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark as sent": {
+      "main": [
+        [
+          {
+            "node": "Split users",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format for upsert": {
+      "main": [
+        [
+          {
+            "node": "Upsert listing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert listing": {
+      "main": [
+        [
+          {
+            "node": "Deactivate stale listings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger Adapter": {
+      "main": [
+        [
+          {
+            "node": "Fetch CROUS",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        []
+      ]
+    },
+    "Fetch CROUS": {
+      "main": [
+        [
+          {
+            "node": "Format for upsert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        []
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "e6c8076dcc1ec907dc8f5b5db3f83ebe0e1ec275d4caf9b602fe34100d4f5ec5"
+  },
+  "name": "LogiScout v3.29",
+  "tags": [
+    {
+      "name": "logiscout"
+    },
+    {
+      "name": "v3.29"
+    },
+    {
+      "name": "timezone-fix"
+    }
+  ]
+}
